@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Invaders — Local Leaderboard Test</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #090c14;
+      color: #eef2ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .game-frame {
+      width: 1000px;
+      max-width: 100%;
+      height: 700px;
+      border: 2px solid #38bdf8;
+      border-radius: 8px;
+      background: #000;
+    }
+    .panel {
+      width: 320px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 18px;
+      box-sizing: border-box;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+    }
+    ol {
+      padding-left: 22px;
+      line-height: 1.7;
+      margin: 0 0 12px 0;
+    }
+    .submit-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #334155;
+      display: none;
+    }
+    .submit-box.active {
+      display: block;
+    }
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 8px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      font-family: inherit;
+      box-sizing: border-box;
+    }
+    input {
+      background: #090c14;
+      color: #fff;
+    }
+    button {
+      background: #22c55e;
+      color: #052e16;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      font-weight: 400;
+    }
+    .status {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: #93c5fd;
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <iframe class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
+
+  <aside class="panel">
+    <h2>Leaderboard (Local)</h2>
+    <ol id="leaderboard-list"><li>Loading...</li></ol>
+    <button id="refresh-btn" class="secondary" type="button">Refresh Leaderboard</button>
+
+    <div id="submit-box" class="submit-box">
+      <div id="final-score-text">Your Score: 0</div>
+      <input id="player-name" type="text" maxlength="16" placeholder="Enter your callsign" />
+      <button id="submit-btn" type="button">Submit Score</button>
+      <div id="status-msg" class="status"></div>
+    </div>
+  </aside>
+
+  <script>
+    const LEADERBOARD_JSON_URL = "./leaderboard.json";
+    const SUBMIT_URL = "/submit";
+
+    let pendingScore = null;
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[c]));
+    }
+
+    function renderLeaderboard(scores) {
+      const list = document.getElementById("leaderboard-list");
+      const top = (Array.isArray(scores) ? scores : [])
+        .filter((x) => typeof x.score === "number" && x.name)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+
+      list.innerHTML = top.length
+        ? top.map((e) => `<li>${escapeHtml(e.name)} — <strong>${e.score}</strong></li>`).join("")
+        : "<li>No scores yet</li>";
+    }
+
+    async function loadLeaderboard() {
+      const list = document.getElementById("leaderboard-list");
+      try {
+        const res = await fetch(`${LEADERBOARD_JSON_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const scores = await res.json();
+        renderLeaderboard(scores);
+      } catch {
+        list.innerHTML = "<li>Could not load leaderboard</li>";
+      }
+    }
+
+    window.handleGameOver = function (score) {
+      pendingScore = Number(score) || 0;
+      document.getElementById("final-score-text").textContent = `Run Finished — Score: ${pendingScore}`;
+      document.getElementById("status-msg").textContent = "";
+      document.getElementById("submit-box").classList.add("active");
+    };
+
+    document.getElementById("refresh-btn").addEventListener("click", loadLeaderboard);
+
+    document.getElementById("submit-btn").addEventListener("click", async () => {
+      const name = document.getElementById("player-name").value.trim();
+      const statusEl = document.getElementById("status-msg");
+      if (!name) {
+        statusEl.textContent = "Please enter a name first.";
+        return;
+      }
+      if (pendingScore === null) {
+        statusEl.textContent = "Finish a game run to submit a score.";
+        return;
+      }
+
+      statusEl.textContent = "Submitting...";
+      try {
+        const res = await fetch(SUBMIT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, score: pendingScore }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        pendingScore = null;
+        document.getElementById("player-name").value = "";
+        document.getElementById("submit-box").classList.remove("active");
+        statusEl.textContent = "Saved to local leaderboard.json!";
+        if (data.leaderboard) {
+          renderLeaderboard(data.leaderboard);
+        } else {
+          await loadLeaderboard();
+        }
+      } catch (err) {
+        statusEl.textContent = `Submit failed: ${err.message}`;
+      }
+    });
+
+    loadLeaderboard();
+  </script>
+</body>
+</html>
