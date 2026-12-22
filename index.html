@@ -102,19 +102,87 @@
     }
 
     .game-wrapper {
-      background: #000;
+      background: #03050c;
       border: 2px solid var(--accent);
       border-radius: 12px;
       overflow: hidden;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 28px var(--accent-glow);
+      position: relative;
+    }
+
+    .game-stage {
+      position: relative;
+      width: 100%;
+      height: 700px;
+      background: #03050c;
     }
 
     .game-frame {
       width: 100%;
-      height: 700px;
+      height: 100%;
       border: none;
       display: block;
-      background: #000;
+      background: #03050c;
+    }
+
+    /* Brief pre-iframe splash (hands off quickly to Pygbag's loader) */
+    .game-loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      background: #03050c;
+      z-index: 5;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    .game-loader.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.14);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+    }
+
+    .loader-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulseDot 1s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+
+      0%,
+      100% {
+        transform: scale(0.85);
+        opacity: 0.55;
+      }
+
+      50% {
+        transform: scale(1.25);
+        opacity: 1;
+      }
     }
 
     .game-tip {
@@ -211,6 +279,37 @@
       font-size: 0.92rem;
     }
 
+    /* Leaderboard Skeleton Shimmer */
+    .skeleton-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .skeleton-row {
+      height: 22px;
+      border-radius: 6px;
+      background: linear-gradient(90deg,
+          rgba(30, 41, 59, 0.65) 25%,
+          rgba(56, 189, 248, 0.18) 50%,
+          rgba(30, 41, 59, 0.65) 75%);
+      background-size: 220% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0% {
+        background-position: 100% 0;
+      }
+
+      100% {
+        background-position: -100% 0;
+      }
+    }
+
     .submit-box {
       margin-top: 14px;
       padding-top: 14px;
@@ -277,7 +376,15 @@
 
     <div class="layout">
       <div class="game-wrapper">
-        <iframe class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
+        <div class="game-stage">
+          <div id="game-loader" class="game-loader" aria-live="polite">
+            <div class="loader-pill">
+              <span class="loader-dot"></span>
+              <span>Launching Game</span>
+            </div>
+          </div>
+          <iframe id="game-frame" class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
+        </div>
         <div class="game-tip">
           <span>Click inside the game window first so keyboard controls respond.</span>
           <span>Game Over / Win: Press <kbd>Enter</kbd> to restart</span>
@@ -313,8 +420,12 @@
 
         <section class="panel">
           <h2>Leaderboard</h2>
-          <ol id="leaderboard-list">
-            <li>Loading...</li>
+          <ol id="leaderboard-list" class="skeleton-list" aria-busy="true">
+            <li class="skeleton-row"></li>
+            <li class="skeleton-row"></li>
+            <li class="skeleton-row"></li>
+            <li class="skeleton-row"></li>
+            <li class="skeleton-row"></li>
           </ol>
           <button id="refresh-btn" class="secondary" type="button">Refresh Leaderboard</button>
 
@@ -340,6 +451,17 @@
     ];
 
     let pendingScore = null;
+
+    // Hand off immediately when iframe HTML loads so Pygbag isn't double-covered
+    const gameFrame = document.getElementById("game-frame");
+    const gameLoader = document.getElementById("game-loader");
+
+    function hideGameLoader() {
+      gameLoader.classList.add("is-hidden");
+    }
+
+    gameFrame.addEventListener("load", hideGameLoader, { once: true });
+    setTimeout(hideGameLoader, 5000);
 
     function normalizeCallsign(raw) {
       return String(raw || "")
@@ -387,8 +509,17 @@
       }[c]));
     }
 
+    function showLeaderboardSkeleton() {
+      const list = document.getElementById("leaderboard-list");
+      list.className = "skeleton-list";
+      list.setAttribute("aria-busy", "true");
+      list.innerHTML = Array.from({ length: 5 }, () => '<li class="skeleton-row"></li>').join("");
+    }
+
     function renderLeaderboard(scores) {
       const list = document.getElementById("leaderboard-list");
+      list.className = "";
+      list.removeAttribute("aria-busy");
       const top = (Array.isArray(scores) ? scores : [])
         .filter((x) => typeof x.score === "number" && x.name && isCleanCallsign(x.name))
         .sort((a, b) => b.score - a.score)
@@ -401,6 +532,7 @@
 
     async function loadLeaderboard() {
       const list = document.getElementById("leaderboard-list");
+      showLeaderboardSkeleton();
       try {
         const url = `${TABLE_ENDPOINT}?select=name,score&order=score.desc&limit=10`;
         const res = await fetch(url, {
@@ -412,6 +544,8 @@
         const scores = await res.json();
         renderLeaderboard(scores);
       } catch (err) {
+        list.className = "";
+        list.removeAttribute("aria-busy");
         list.innerHTML = `<li>Leaderboard unavailable (${escapeHtml(err.message)})</li>`;
       }
     }
