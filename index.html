@@ -1,111 +1,381 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Space Invaders — Local Leaderboard Test</title>
+  <title>Space Invaders</title>
   <style>
-    body {
-      margin: 0;
-      padding: 24px;
-      background: #090c14;
-      color: #eef2ff;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 24px;
-      justify-content: center;
-      align-items: flex-start;
+    :root {
+      --bg: #050811;
+      --panel: #0f172a;
+      --panel-alt: #131f38;
+      --border: #263654;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --green: #22c55e;
+      --text: #eef2ff;
+      --muted: #94a3b8;
     }
-    .game-frame {
-      width: 1000px;
-      max-width: 100%;
-      height: 700px;
-      border: 2px solid #38bdf8;
-      border-radius: 8px;
-      background: #000;
-    }
-    .panel {
-      width: 320px;
-      background: #111827;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 18px;
+
+    * {
       box-sizing: border-box;
     }
-    h2 {
-      margin-top: 0;
-      font-size: 1.2rem;
+
+    body {
+      margin: 0;
+      padding: 28px 20px 48px;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.12), transparent 40%),
+        radial-gradient(circle at 80% 90%, rgba(168, 85, 247, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
     }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 2rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      text-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    .title-wrap p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .high-score-badge {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 20px var(--accent-glow);
+      border-radius: 12px;
+      padding: 10px 20px;
+      text-align: right;
+    }
+
+    .high-score-badge span {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+    }
+
+    .high-score-badge strong {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.55rem;
+      color: #fff;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1000px) minmax(280px, 340px);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1220px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .game-wrapper {
+      background: #000;
+      border: 2px solid var(--accent);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 28px var(--accent-glow);
+    }
+
+    .game-frame {
+      width: 100%;
+      height: 700px;
+      border: none;
+      display: block;
+      background: #000;
+    }
+
+    .game-tip {
+      background: #0b1222;
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    kbd {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      color: #f8fafc;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+
+    .controls-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+
+    .controls-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+
+    .powerups-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .pu {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-alt);
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(71, 85, 105, 0.45);
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
     ol {
-      padding-left: 22px;
-      line-height: 1.7;
-      margin: 0 0 12px 0;
+      padding-left: 20px;
+      line-height: 1.75;
+      margin: 0 0 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.92rem;
     }
+
     .submit-box {
-      margin-top: 16px;
+      margin-top: 14px;
       padding-top: 14px;
-      border-top: 1px solid #334155;
+      border-top: 1px solid var(--border);
       display: none;
     }
+
     .submit-box.active {
       display: block;
     }
-    input, button {
+
+    input,
+    button {
       width: 100%;
-      padding: 10px;
+      padding: 10px 12px;
       margin-top: 8px;
-      border-radius: 6px;
+      border-radius: 8px;
       border: 1px solid #475569;
       font-family: inherit;
-      box-sizing: border-box;
+      font-size: 0.9rem;
     }
+
     input {
-      background: #090c14;
+      background: var(--bg);
       color: #fff;
     }
+
     button {
-      background: #22c55e;
+      background: var(--green);
       color: #052e16;
       font-weight: 700;
       border: none;
       cursor: pointer;
     }
+
     button.secondary {
       background: #1e293b;
       color: #e2e8f0;
       border: 1px solid #475569;
-      font-weight: 400;
+      font-weight: 500;
     }
+
     .status {
       margin-top: 8px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       color: #93c5fd;
       min-height: 1.2em;
     }
   </style>
 </head>
+
 <body>
-  <iframe class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
+  <div class="container">
+    <header>
+      <div class="title-wrap">
+        <h1>Space Invaders</h1>
+        <p>Survive 11 waves, survive the glitch, and defeat the Level 13 bosses.</p>
+      </div>
+      <div class="high-score-badge">
+        <span>Highest Score (Saved)</span>
+        <strong id="high-score-value">0</strong>
+      </div>
+    </header>
 
-  <aside class="panel">
-    <h2>Leaderboard (Local)</h2>
-    <ol id="leaderboard-list"><li>Loading...</li></ol>
-    <button id="refresh-btn" class="secondary" type="button">Refresh Leaderboard</button>
+    <div class="layout">
+      <div class="game-wrapper">
+        <iframe class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
+        <div class="game-tip">
+          <span>Click inside the game window first so keyboard controls respond.</span>
+          <span>Game Over / Win: Press <kbd>Enter</kbd> to restart</span>
+        </div>
+      </div>
 
-    <div id="submit-box" class="submit-box">
-      <div id="final-score-text">Your Score: 0</div>
-      <input id="player-name" type="text" maxlength="16" placeholder="Enter your callsign" />
-      <button id="submit-btn" type="button">Submit Score</button>
-      <div id="status-msg" class="status"></div>
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>How to Play</h2>
+          <ul class="controls-list">
+            <li><span>Move Ship</span><span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></span></li>
+            <li><span>Level 13 Vertical Move</span><span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd></span>
+            </li>
+            <li><span>Shoot</span><span><kbd>Space</kbd></span></li>
+            <li><span>Restart (after run)</span><span><kbd>Enter</kbd></span></li>
+            <li><span>Quit</span><span><kbd>Esc</kbd></span></li>
+          </ul>
+          <p style="margin: 0 0 10px; font-size: 0.85rem; color: var(--muted);">
+            Don't let enemies reach the bottom or hit you. Every <strong>50 kills</strong> activates the rapid-fire
+            laser.
+          </p>
+          <div class="powerups-grid">
+            <div class="pu"><span class="swatch" style="background:#33ff33"></span>Wipe Wave</div>
+            <div class="pu"><span class="swatch" style="background:#ff3333"></span>Extra Life</div>
+            <div class="pu"><span class="swatch" style="background:#ff33ff"></span>Laser</div>
+            <div class="pu"><span class="swatch" style="background:#8c14d2"></span>Slow Enemies</div>
+            <div class="pu"><span class="swatch" style="background:#cfcfcf"></span>Magnet</div>
+            <div class="pu"><span class="swatch" style="background:#1d4ed8"></span>Shield</div>
+            <div class="pu"><span class="swatch" style="background:#ffff00"></span>Speed Boost</div>
+            <div class="pu"><span class="swatch" style="background:#ffb000"></span>3-Way Split</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Leaderboard</h2>
+          <ol id="leaderboard-list">
+            <li>Loading...</li>
+          </ol>
+          <button id="refresh-btn" class="secondary" type="button">Refresh Leaderboard</button>
+
+          <div id="submit-box" class="submit-box">
+            <div id="final-score-text">Your Score: 0</div>
+            <input id="player-name" type="text" maxlength="16" placeholder="Enter your callsign" />
+            <button id="submit-btn" type="button">Submit to Server</button>
+            <div id="status-msg" class="status"></div>
+          </div>
+        </section>
+      </aside>
     </div>
-  </aside>
+  </div>
 
   <script>
-    const LEADERBOARD_JSON_URL = "./leaderboard.json";
-    const SUBMIT_URL = "/submit";
+    const HIGH_SCORE_KEY = "space_invaders_high_score";
+    const SUPABASE_URL = "https://crrnvxqifplowqdhayap.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5lU4dsO4tnwUZmlixQ0sHQ_sDoW7SUz";
+    const TABLE_ENDPOINT = `${SUPABASE_URL}/rest/v1/leaderboard`;
+
+    const BLOCKED_TERMS = [
+      "slur1", "slur2", "fuck", "shit", "bitch", "asshole", "cunt", "nazi", "fag", "retard"
+    ];
 
     let pendingScore = null;
+
+    function normalizeCallsign(raw) {
+      return String(raw || "")
+        .toLowerCase()
+        .replace(/0/g, "o")
+        .replace(/[1!|]/g, "i")
+        .replace(/3/g, "e")
+        .replace(/4/g, "a")
+        .replace(/5/g, "s")
+        .replace(/7/g, "t")
+        .replace(/[^a-z0-9]/g, "")
+        .replace(/(.)\1{2,}/g, "$1$1");
+    }
+
+    function isCleanCallsign(name) {
+      const cleaned = name.trim();
+      if (cleaned.length < 2 || cleaned.length > 16) return false;
+      const norm = normalizeCallsign(cleaned);
+      return !BLOCKED_TERMS.some((term) => norm.includes(term));
+    }
+
+    function getHighScore() {
+      return Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
+    }
+
+    function updateHighScore(score) {
+      const current = getHighScore();
+      if (score > current) {
+        localStorage.setItem(HIGH_SCORE_KEY, String(score));
+        document.getElementById("high-score-value").textContent = score;
+        return true;
+      }
+      return false;
+    }
+
+    document.getElementById("high-score-value").textContent = getHighScore();
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (c) => ({
@@ -120,7 +390,7 @@
     function renderLeaderboard(scores) {
       const list = document.getElementById("leaderboard-list");
       const top = (Array.isArray(scores) ? scores : [])
-        .filter((x) => typeof x.score === "number" && x.name)
+        .filter((x) => typeof x.score === "number" && x.name && isCleanCallsign(x.name))
         .sort((a, b) => b.score - a.score)
         .slice(0, 10);
 
@@ -132,18 +402,27 @@
     async function loadLeaderboard() {
       const list = document.getElementById("leaderboard-list");
       try {
-        const res = await fetch(`${LEADERBOARD_JSON_URL}?t=${Date.now()}`);
+        const url = `${TABLE_ENDPOINT}?select=name,score&order=score.desc&limit=10`;
+        const res = await fetch(url, {
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+          },
+        });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const scores = await res.json();
         renderLeaderboard(scores);
-      } catch {
-        list.innerHTML = "<li>Could not load leaderboard</li>";
+      } catch (err) {
+        list.innerHTML = `<li>Leaderboard unavailable (${escapeHtml(err.message)})</li>`;
       }
     }
 
     window.handleGameOver = function (score) {
-      pendingScore = Number(score) || 0;
-      document.getElementById("final-score-text").textContent = `Run Finished — Score: ${pendingScore}`;
+      pendingScore = Math.max(0, Math.floor(Number(score) || 0));
+      const isNewBest = updateHighScore(pendingScore);
+      document.getElementById("final-score-text").textContent =
+        isNewBest
+          ? `New High Score! — ${pendingScore}`
+          : `Run Finished — Score: ${pendingScore}`;
       document.getElementById("status-msg").textContent = "";
       document.getElementById("submit-box").classList.add("active");
     };
@@ -153,8 +432,8 @@
     document.getElementById("submit-btn").addEventListener("click", async () => {
       const name = document.getElementById("player-name").value.trim();
       const statusEl = document.getElementById("status-msg");
-      if (!name) {
-        statusEl.textContent = "Please enter a name first.";
+      if (!isCleanCallsign(name)) {
+        statusEl.textContent = "Use a 2–16 character callsign without blocked words.";
         return;
       }
       if (pendingScore === null) {
@@ -164,22 +443,21 @@
 
       statusEl.textContent = "Submitting...";
       try {
-        const res = await fetch(SUBMIT_URL, {
+        const res = await fetch(TABLE_ENDPOINT, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, score: pendingScore }),
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify([{ name, score: pendingScore }]),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
         pendingScore = null;
         document.getElementById("player-name").value = "";
         document.getElementById("submit-box").classList.remove("active");
-        statusEl.textContent = "Saved to local leaderboard.json!";
-        if (data.leaderboard) {
-          renderLeaderboard(data.leaderboard);
-        } else {
-          await loadLeaderboard();
-        }
+        statusEl.textContent = "Published to global leaderboard!";
+        await loadLeaderboard();
       } catch (err) {
         statusEl.textContent = `Submit failed: ${err.message}`;
       }
@@ -188,4 +466,5 @@
     loadLeaderboard();
   </script>
 </body>
+
 </html>
