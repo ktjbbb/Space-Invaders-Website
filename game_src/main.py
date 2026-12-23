@@ -25,6 +25,9 @@ import pygame
 
 IS_WEB = (sys.platform == "emscripten")
 
+# Set to True to skip Waves 1-12 and jump straight into Level 13 boss testing.
+BOSS_ONLY_TEST = True
+
 pygame.init()
 try:
     pygame.mixer.init()
@@ -110,7 +113,7 @@ clock = pygame.time.Clock()
 
 # Fonts
 font_name = pygame.font.match_font('consolas')
-my_font = pygame.font.Font(font_name, 30) 
+my_font = pygame.font.Font(font_name, 30)
 level_font = pygame.font.Font(None, 30)
 
 # Audio (throttled .ogg playback for Pygbag WebAudio stability) ----------------
@@ -194,7 +197,7 @@ points = 0
 points_per_green = 10
 points_per_yellow = 25
 points_per_red = 50
-points_per_boss_hit = 5
+points_per_boss_hit = 10
 points_per_boss_kill = 500
 points_per_wipe_kill = 10
 points_per_powerup = 25
@@ -229,7 +232,7 @@ boss_names = [
     "GLITCH",
 ]
 
-# Helper for Web Leaderboard Integration ---------------------------------------
+# Helper for Web Leaderboard & Mobile Controls Bridge -------------------------
 def submit_score_to_web(score):
     """Calls JavaScript handleGameOver(score) on the host webpage when running in Pygbag."""
     if IS_WEB:
@@ -242,6 +245,20 @@ def submit_score_to_web(score):
                 win.handleGameOver(int(score))
         except Exception as e:
             print(f"Leaderboard callback error: {e}")
+
+def get_mobile_controls():
+    default = {"left": False, "right": False, "up": False, "down": False, "fire": False, "enter": False}
+    if not IS_WEB:
+        return default
+    try:
+        import platform
+        win = platform.window
+        ctrl = getattr(getattr(win, "parent", None), "mobileControls", None) or getattr(win, "mobileControls", None)
+        if ctrl is None:
+            return default
+        return {k: bool(getattr(ctrl, k, False)) for k in default}
+    except Exception:
+        return default
 
 # Sprite Groups ----------------------------------------------------------------
 player_group = pygame.sprite.Group()
@@ -267,6 +284,18 @@ def get_bullet_assets(size, color):
         mask = pygame.mask.from_surface(surf)
         _bullet_cache[key] = (surf, mask)
     return _bullet_cache[key]
+
+# Swept Collision Helper -------------------------------------------------------
+def _segment_hits_rect(x0, y0, x1, y1, rect, pad=4):
+    expanded = rect.inflate(pad * 2, pad * 2)
+    if expanded.collidepoint(x0, y0) or expanded.collidepoint(x1, y1):
+        return True
+    steps = max(1, int(math.hypot(x1 - x0, y1 - y0) // max(4, pad)))
+    for i in range(1, steps):
+        t = i / steps
+        if expanded.collidepoint(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t):
+            return True
+    return False
 
 # Bullet & Collision Optimization Helpers --------------------------------------
 MAX_PLAYER_BULLETS = 120
@@ -351,7 +380,6 @@ def resolve_wave_collisions():
                     e.kill()
                     break
 
-    # Player bullets vs enemy bullets (spatial grid; powered laser pierces)
     bullets = [b for b in bullets if b.alive()]
     enemy_bullets = [b for b in enemy_bullets if b.alive()]
     if bullets and enemy_bullets:
@@ -384,8 +412,8 @@ def resolve_wave_collisions():
                 e.kill()
 
 def resolve_boss_collisions():
-    """Single-pass spatial-grid collision resolution in Level 13."""
-    global enemy_killed, power_count, power_killed, power_on, non_power_kills, points, deaths
+    """Secondary spatial-grid collision resolution for enemies/bullets in Level 13."""
+    global enemy_killed, points, deaths
 
     bullets = [b for b in bullet_group if b.alive()]
     enemies = [e for e in enemy_group if e.alive()]
@@ -394,29 +422,6 @@ def resolve_boss_collisions():
     b_bullets = [b for b in boss_bullet_group if b.alive()]
     e_bullets = [b for b in enemy_bullet_group if b.alive()]
 
-    if bullets and shields:
-        shield_grid = _build_spatial_grid(shields, 160)
-        for b in bullets:
-            if not b.alive():
-                continue
-            for s in _query_grid(shield_grid, b.rect, 160):
-                if s.rect.colliderect(b.rect) and pygame.sprite.collide_mask(s, b):
-                    b.kill()
-                    break
-
-    bullets = [b for b in bullets if b.alive()]
-    if bullets and bosses:
-        for b in bullets:
-            if not b.alive():
-                continue
-            for boss_obj in bosses:
-                if boss_obj.alive() and boss_obj.rect.colliderect(b.rect):
-                    b.kill()
-                    boss_obj.health -= 1
-                    points += points_per_boss_hit
-                    break
-
-    bullets = [b for b in bullets if b.alive()]
     if bullets and enemies:
         enemy_grid = _build_spatial_grid(enemies, 96)
         hit_enemies = set()
@@ -429,13 +434,15 @@ def resolve_boss_collisions():
                 if e.rect.colliderect(b.rect):
                     hit_enemies.add(id(e))
                     enemy_killed += 1
-                    points += points_per_red if isinstance(e, Enemy_Red) else (points_per_yellow if isinstance(e, Enemy_Yellow) else points_per_green)
+                    points += (
+                        points_per_red if isinstance(e, Enemy_Red)
+                        else (points_per_yellow if isinstance(e, Enemy_Yellow) else points_per_green)
+                    )
                     if not b.powered:
                         b.kill()
                     e.kill()
                     break
 
-    # Player bullets vs enemy bullets (spatial grid; powered laser pierces)
     if bullets and e_bullets:
         eb_grid = _build_spatial_grid(e_bullets, 64)
         for b in bullets[:40]:
@@ -497,6 +504,8 @@ class Player(pygame.sprite.Sprite):
         self.rect.center = (x, y)
         self.mask = PLAYER_MASKS[0]
         self.flash_timer = 0
+        self.shoot_timer = 0
+        self.shoot_cooldown = 0
         player_group.add(self)
 
     def _set_image(self, idx):
@@ -511,9 +520,16 @@ class Player(pygame.sprite.Sprite):
 
     def shoot(self):
         global split_bullets, status
+        if self.shoot_cooldown > 0:
+            return
+        self.shoot_cooldown = 8 if status == 13 else 4
+
         if split_bullets > 0:
             split_bullets -= 1
-            SplitBullet(self.rect.centerx, self.rect.centery, 5, 0, split_bullet_color)
+            if status == 13:
+                SplitBullet(self.rect.centerx, self.rect.centery, 12, 0, split_bullet_color)
+            else:
+                SplitBullet(self.rect.centerx, self.rect.centery, 5, 0, split_bullet_color)
         else:
             if status == 13:
                 Bullet(self.rect.centerx, self.rect.centery, 12, bullet_color)
@@ -522,10 +538,14 @@ class Player(pygame.sprite.Sprite):
 
         if status != 12:
             play_shoot_sound()
-        self._set_image(1)
-        self.flash_timer = 6
+        if self.flash_timer == 0:
+            self._set_image(1)
+        self.shoot_timer = 6
 
     def update(self):
+        if self.shoot_cooldown > 0:
+            self.shoot_cooldown -= 1
+
         if self.rect.centery > SCREEN_HEIGHT:
             self.rect.centery = SCREEN_HEIGHT
         if self.rect.centery < 0:
@@ -534,9 +554,16 @@ class Player(pygame.sprite.Sprite):
             self.rect.centerx = SCREEN_WIDTH
         if self.rect.centerx < 0:
             self.rect.centerx = 0
+
         if self.flash_timer > 0:
             self.flash_timer -= 1
-        if self.flash_timer == 0:
+            if self.flash_timer == 0:
+                self._set_image(1 if self.shoot_timer > 0 else 0)
+        elif self.shoot_timer > 0:
+            self.shoot_timer -= 1
+            if self.shoot_timer == 0:
+                self._set_image(0)
+        else:
             self._set_image(0)
 
 
@@ -554,8 +581,12 @@ class BasicBullet(pygame.sprite.Sprite):
         self.powered = powered
         self.x = x
         self.y = y
+        self.prev_x = x
+        self.prev_y = y
 
     def update(self, kill=True, vx=False, vy=False):
+        self.prev_x = self.rect.centerx
+        self.prev_y = self.rect.centery
         if (
             self.rect.bottom < 0
             or self.rect.top > SCREEN_HEIGHT
@@ -587,7 +618,7 @@ class Bullet(BasicBullet):
 
 class SplitBullet(BasicBullet):
     def __init__(self, x, y, speed, sidespeed, color, split=True):
-        super().__init__(x, y, bullet_size, speed, sidespeed, color,(bullet_size == (15, 15)))
+        super().__init__(x, y, bullet_size, speed, sidespeed, color, (bullet_size == (15, 15)))
         if split:
             SplitBullet(x, y, speed, speed * 0.75, color, False)
             SplitBullet(x, y, speed, speed * -0.75, color, False)
@@ -642,8 +673,6 @@ class EnemyBullet(BasicBullet):
             player.flash()
             bullet_group.empty()
             self.kill()
-            return
-        return
 
 
 class Enemy(pygame.sprite.Sprite):
@@ -677,7 +706,6 @@ class Enemy(pygame.sprite.Sprite):
             self.kill()
 
     def check_hit(self):
-        # Handled in bulk per frame by resolve_wave_collisions() / resolve_boss_collisions()
         return
 
     def update(self, right=False, left=False):
@@ -775,7 +803,7 @@ class Progress_Bar(Bar):
                 self.length = 150 * non_power_kills / kills_to_power
         else:
             if level_13_setup and current_boss is not None:
-                self.length = 150 * current_boss.health / current_boss.maxhealth
+                self.length = 150 * max(0, current_boss.health) / current_boss.maxhealth
                 fill_color = current_boss.color
 
         bar_width = max(1, min(150, int(self.length)))
@@ -801,7 +829,7 @@ class Heart(pygame.sprite.Sprite):
     def update(self):
         global status
         if status == 13:
-            self.rect.left = 800 + (self.version - 4) * 30 * 2
+            self.rect.left = 800 + (self.version - 2) * 30 * 2
             if enemies_not_killed + deaths > 4 - self.version:
                 self.kill()
         else:
@@ -1155,9 +1183,12 @@ async def changing_message(message_1, message_2, font, position, color=(0, 200, 
     loop_run = True
     t = 0
     while loop_run:
+        mob = get_mobile_controls()
         for event in pygame.event.get():
             if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                 loop_run = False
+        if mob["enter"]:
+            loop_run = False
         screen.fill((0, 0, 0))
         t += 0.017
         text_surface = get_cached_text(message_1 if (t % 1) < 0.5 else message_2, color, font)
@@ -1181,11 +1212,14 @@ async def flash_message(message, color=(255, 255, 255)):
     screen.blit(text_surface, text_rect)
     pygame.display.flip()
     while True:
+        mob = get_mobile_controls()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_RETURN):
                 return
+        if mob["enter"]:
+            return
         await asyncio.sleep(0)
 
 
@@ -1208,6 +1242,7 @@ async def wait_for_restart_or_quit(message, color=(255, 255, 255)):
     pygame.display.flip()
 
     while True:
+        mob = get_mobile_controls()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
@@ -1216,6 +1251,8 @@ async def wait_for_restart_or_quit(message, color=(255, 255, 255)):
                     return True
                 if event.key == pygame.K_ESCAPE:
                     return False
+        if mob["enter"]:
+            return True
         await asyncio.sleep(0)
 
 
@@ -1334,7 +1371,16 @@ class BossShield(pygame.sprite.Sprite):
         self.check_hit()
 
     def check_hit(self):
-        return
+        if not self.alive():
+            return
+        for b in list(bullet_group):
+            if not b.alive():
+                continue
+            px = getattr(b, "prev_x", b.rect.centerx)
+            py = getattr(b, "prev_y", b.rect.centery)
+            if _segment_hits_rect(px, py, b.rect.centerx, b.rect.centery, self.rect, pad=6):
+                if pygame.sprite.collide_mask(self, b) or self.rect.colliderect(b.rect.inflate(12, 12)):
+                    b.kill()
 
 
 class BossBullet(pygame.sprite.Sprite):
@@ -1407,12 +1453,25 @@ class Boss(pygame.sprite.Sprite):
         self.rect = self.image.get_rect(center=center)
 
     def check_hit(self):
-        return
+        global points, deaths
+        shield_alive = getattr(self, "shield", None) is not None and self.shield.alive()
+        if not shield_alive:
+            for b in list(bullet_group):
+                if b.alive() and self.rect.colliderect(b.rect) and pygame.sprite.collide_mask(self, b):
+                    b.kill()
+                    self.health -= 1
+                    points += points_per_boss_hit
+        if player is not None and player.alive() and self.rect.colliderect(player.rect) and pygame.sprite.collide_mask(self, player):
+            deaths += 1
+            player.flash()
+            bullet_group.empty()
 
     def check_death(self):
         if self.health <= 0:
             self.kill()
-            self.shield.kill()
+            if getattr(self, "shield", None) is not None:
+                self.shield.kill()
+                self.shield = None
             global boss_kills, spawn_boss, points
             boss_kills += 1
             points += points_per_boss_kill
@@ -1439,7 +1498,7 @@ class Boss(pygame.sprite.Sprite):
 
 
 class Emerald_Vanguard(Boss):
-    def __init__(self, x, y, speed=5):
+    def __init__(self, x, y, speed=7):
         super().__init__(x, y, 30, (0, 215, 0), BOSS_1_IMGS, speed)
         self.frame_count = 0
         self.shooting = False
@@ -1626,7 +1685,9 @@ class Emerald_Vanguard(Boss):
 
     def P4B(self):
         if self.phase_4B_first:
-            self.shield.kill()
+            if getattr(self, "shield", None) is not None:
+                self.shield.kill()
+                self.shield = None
             self.phase_4B_start_health = self.health
             self.phase_4B_first = False
             self.phase_4B_timer = 15 * 60
@@ -1739,7 +1800,6 @@ class Crimson_Blaster(Emerald_Vanguard):
             self.shoot()
 
 
-# Global player instance (created in main or here for sprite helper references)
 player = None
 
 
@@ -1797,6 +1857,7 @@ async def main():
     testing = False
     intro = False
     level_13_transition = False
+    mobile_fire_cooldown = 0
 
     while True:
         reset_game_state()
@@ -1812,229 +1873,239 @@ async def main():
         length = 60 * 5
         count = 0
 
-        if intro:
+        if intro and not BOSS_ONLY_TEST:
             await introduction()
             intro = False
 
-        W1()
-
-        # --- WAVES 1 TO 12 LOOP ---
-        run = True
         restarting = False
         player_direction = 0
-        while run:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    stop_audio()
-                    return
-                elif event.type == pygame.KEYUP:
-                    player_direction = 0
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                    player.shoot()
 
-            if len(enemy_group) == 0:
-                if status == 1:
-                    power_chance += 0.2
-                    W2()
-                elif status == 2:
-                    power_chance += 0.2
-                    W3()
-                elif status == 3:
-                    power_chance += 0.3
-                    W4()
-                elif status == 4:
-                    power_chance += 0.4
-                    W5()
-                elif status == 5:
-                    power_chance += 0.5
-                    W6()
-                elif status == 6:
-                    power_chance += 0.6
-                    W7()
-                elif status == 7:
-                    power_chance += 0.7
-                    W8()
-                elif status == 8:
-                    power_chance += 0.8
-                    W9()
-                elif status == 9:
-                    power_chance += 0.9
-                    W10()
-                elif status == 10:
-                    power_chance += 0.6
-                    W11()
-                    await flash_message("Warning! FINAL WAVE! Survive 90 Seconds!")
-                elif status == 11 and count > length:
-                    power_chance += 0.4
-                    await W12()
-                elif status == 12:
-                    status = 13
-                    power_chance = power_chance_before_switch
-                    bullet_group.empty()
-                    enemy_bullet_group.empty()
-                    run = False
-                    for _ in range(4):
-                        new_life()
+        if not BOSS_ONLY_TEST:
+            W1()
 
-            if enemies_not_killed + deaths > 2:
-                submit_score_to_web(points)
-                if await wait_for_restart_or_quit(f"You Died! Score: {points}", (255, 100, 100)):
-                    restarting = True
-                    run = False
-                else:
-                    stop_audio()
-                    return
-
-            if restarting:
-                break
-
-            if start11:
-                count += 1
-                length = 60 * 5 if testing else 60 * 90
-                amount_of_enemies_wave_11 = 1 if testing else 25
-                if count > length:
-                    time_surface = get_cached_text("0:00", (255, 255, 255))
-                else:
-                    time_str = f"{int((length - count) / 3600)}:{int(((length - count) / 60) % 60):02d}"
-                    time_surface = get_cached_text(time_str, (255, 255, 255))
-                time_rect = time_surface.get_rect(center=(SCREEN_WIDTH // 2, 30))
-
-                if count < length and len(enemy_group) < amount_of_enemies_wave_11:
-                    option = choice([1, 2, 3])
-                    if option == 1:
-                        Enemy_Green(randrange(100, 901), randrange(50, 300))
-                    elif option == 2:
-                        Enemy_Yellow(randrange(100, 901), randrange(50, 300))
-                    else:
-                        Enemy_Red(randrange(100, 901), randrange(50, 300))
-
-            keys = pygame.key.get_pressed()
-            if keys[pygame.K_a]:
-                player_direction = 0 if keys[pygame.K_d] else player.speed * -1
-            elif keys[pygame.K_d]:
-                player_direction = player.speed
-            elif keys[pygame.K_LEFT]:
-                player_direction = 0 if keys[pygame.K_RIGHT] else player.speed * -1
-            elif keys[pygame.K_RIGHT]:
-                player_direction = player.speed
-            else:
-                player_direction = 0
-
-            if keys[pygame.K_ESCAPE]:
-                stop_audio()
-                return
-
-            if power_on:
-                power_count = power_length
-                power_on = False
-                if split_bullets > 0:
-                    split_bullets = min(split_bullets * 10, 100)
-
-            if power_count > 0:
-                power_count -= 1
-                bullet_color = (255, 51, 255)
-                bullet_size = (15, 15)
-                if power_count % 2 == 0:
-                    player.shoot()
-            else:
-                bullet_color = (255, 255, 51)
-                bullet_size = (5, 5)
-
-            player.rect.centerx += player_direction
-            screen.blit(BG_IMG, (0, 0))
-
-            if start11:
-                screen.blit(time_surface, time_rect)
-
-            if randrange(int(6000 / power_chance)) == 500:
-                PowerUp(wipe)
-            if randrange(int(3500 / power_chance)) == 500:
-                PowerUp(new_life, (255, 51, 51))
-            if randrange(int(4000 / power_chance)) == 500:
-                PowerUp(laser, (255, 51, 255))
-            if randrange(int(4000 / power_chance)) == 500:
-                PowerUp(slowfield, (140, 20, 210))
-            if randrange(int(4000 / power_chance)) == 500:
-                PowerUp(magnetize, (207, 207, 207))
-            if randrange(int(1500 / power_chance)) == 500:
-                PowerUp(shield_player, (15, 0, 105))
-            if randrange(int(3000 / power_chance)) == 500:
-                PowerUp(faster, (255, 255, 0))
-            if randrange(int(3000 / power_chance)) == 500:
-                PowerUp(split, (255, 176, 0))
-
-            _trim_oldest(bullet_group, MAX_PLAYER_BULLETS)
-            _trim_oldest(enemy_bullet_group, MAX_ENEMY_BULLETS)
-            _trim_oldest(wipe_bullet_group, MAX_WIPE_BULLETS)
-
-            player_group.update()
-            enemy_bullet_group.update()
-            bullet_group.update()
-            wipe_bullet_group.update()
-            enemy_group.update()
-            resolve_wave_collisions()
-            bar_group.update()
-            bar2.update()
-            heart_group.update()
-            power_group.update()
-
-            power_group.draw(screen)
-            heart_group.draw(screen)
-            enemy_bullet_group.draw(screen)
-            wipe_bullet_group.draw(screen)
-            bullet_group.draw(screen)
-            enemy_group.draw(screen)
-            bar_group.draw(screen)
-            player_group.draw(screen)
-
-            if status == 12:
-                level_surface = get_cached_text("L#v*/ 12X?.2f", (255, 255, 255))
-                speed_surface = get_cached_text("Speed: NaN", (255, 255, 255))
-            else:
-                level_surface = get_cached_text(f"Level {status}", (255, 255, 255))
-                speed_surface = get_cached_text(f"Speed: {player.speed / 4:.2f}", (255, 255, 255))
-            points_surface = get_cached_text(f"{points}", (255, 255, 255))
-            screen.blit(level_surface, (15, SCREEN_HEIGHT - 45))
-            screen.blit(points_surface, points_surface.get_rect(topright=(SCREEN_WIDTH - 50, 80)))
-            screen.blit(speed_surface, (SCREEN_WIDTH - 200, SCREEN_HEIGHT - 45))
-
-            pygame.display.flip()
-            await asyncio.sleep(0 if IS_WEB else 1 / 60)
-
-        if restarting:
-            continue
-
-        # --- LEVEL 13 TRANSITION ---
-        if level_13_transition:
-            await flash(2, (0, 0, 0))
-            await timed_message("SHIP UPGRADED", 100, (0, 200, 0), (50, 50), True)
-            await timed_message("S#I4 U*~ :}|&", 30, (0, 200, 0), (50, 50), True)
-            waiting = True
-            while waiting:
+            # --- WAVES 1 TO 12 LOOP ---
+            run = True
+            while run:
+                mob = get_mobile_controls()
                 for event in pygame.event.get():
-                    if event.type == pygame.KEYDOWN:
-                        if event.key == pygame.K_y:
-                            waiting = False
-                        elif event.key == pygame.K_n:
-                            submit_score_to_web(points)
-                            if await wait_for_restart_or_quit(f"Run Ended! Score: {points}", (255, 255, 255)):
-                                restarting = True
-                                waiting = False
-                            else:
-                                stop_audio()
-                                return
+                    if event.type == pygame.QUIT:
+                        stop_audio()
+                        return
+                    elif event.type == pygame.KEYUP:
+                        player_direction = 0
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                        player.shoot()
+
+                if mob["fire"] and mobile_fire_cooldown <= 0:
+                    player.shoot()
+                    mobile_fire_cooldown = 10
+                elif mobile_fire_cooldown > 0:
+                    mobile_fire_cooldown -= 1
+
+                if len(enemy_group) == 0:
+                    if status == 1:
+                        power_chance += 0.2
+                        W2()
+                    elif status == 2:
+                        power_chance += 0.2
+                        W3()
+                    elif status == 3:
+                        power_chance += 0.3
+                        W4()
+                    elif status == 4:
+                        power_chance += 0.4
+                        W5()
+                    elif status == 5:
+                        power_chance += 0.5
+                        W6()
+                    elif status == 6:
+                        power_chance += 0.6
+                        W7()
+                    elif status == 7:
+                        power_chance += 0.7
+                        W8()
+                    elif status == 8:
+                        power_chance += 0.8
+                        W9()
+                    elif status == 9:
+                        power_chance += 0.9
+                        W10()
+                    elif status == 10:
+                        power_chance += 0.6
+                        W11()
+                        await flash_message("Warning! FINAL WAVE! Survive 90 Seconds!")
+                    elif status == 11 and count > length:
+                        power_chance += 0.4
+                        await W12()
+                    elif status == 12:
+                        status = 13
+                        power_chance = power_chance_before_switch
+                        bullet_group.empty()
+                        enemy_bullet_group.empty()
+                        run = False
+                        for _ in range(4):
+                            new_life()
+
+                if enemies_not_killed + deaths > 2:
+                    submit_score_to_web(points)
+                    if await wait_for_restart_or_quit(f"You Died! Score: {points}", (255, 100, 100)):
+                        restarting = True
+                        run = False
+                    else:
+                        stop_audio()
+                        return
+
                 if restarting:
                     break
-                screen.fill((0, 0, 0))
-                screen.blit(get_cached_text("Would you like to enter Level 13? (Y/N)", (0, 200, 0)), (50, 50))
+
+                if start11:
+                    count += 1
+                    length = 60 * 5 if testing else 60 * 90
+                    amount_of_enemies_wave_11 = 1 if testing else 25
+                    if count > length:
+                        time_surface = get_cached_text("0:00", (255, 255, 255))
+                    else:
+                        time_str = f"{int((length - count) / 3600)}:{int(((length - count) / 60) % 60):02d}"
+                        time_surface = get_cached_text(time_str, (255, 255, 255))
+                    time_rect = time_surface.get_rect(center=(SCREEN_WIDTH // 2, 30))
+
+                    if count < length and len(enemy_group) < amount_of_enemies_wave_11:
+                        option = choice([1, 2, 3])
+                        if option == 1:
+                            Enemy_Green(randrange(100, 901), randrange(50, 300))
+                        elif option == 2:
+                            Enemy_Yellow(randrange(100, 901), randrange(50, 300))
+                        else:
+                            Enemy_Red(randrange(100, 901), randrange(50, 300))
+
+                keys = pygame.key.get_pressed()
+                move_left = keys[pygame.K_a] or keys[pygame.K_LEFT] or mob["left"]
+                move_right = keys[pygame.K_d] or keys[pygame.K_RIGHT] or mob["right"]
+                if move_left and not move_right:
+                    player_direction = player.speed * -1
+                elif move_right and not move_left:
+                    player_direction = player.speed
+                else:
+                    player_direction = 0
+
+                if keys[pygame.K_ESCAPE]:
+                    stop_audio()
+                    return
+
+                if power_on:
+                    power_count = power_length
+                    power_on = False
+                    if split_bullets > 0:
+                        split_bullets = min(split_bullets * 10, 100)
+
+                if power_count > 0:
+                    power_count -= 1
+                    bullet_color = (255, 51, 255)
+                    bullet_size = (15, 15)
+                    if power_count % 2 == 0:
+                        player.shoot()
+                else:
+                    bullet_color = (255, 255, 51)
+                    bullet_size = (5, 5)
+
+                player.rect.centerx += player_direction
+                screen.blit(BG_IMG, (0, 0))
+
+                if start11:
+                    screen.blit(time_surface, time_rect)
+
+                if randrange(int(6000 / power_chance)) == 500:
+                    PowerUp(wipe)
+                if randrange(int(3500 / power_chance)) == 500:
+                    PowerUp(new_life, (255, 51, 51))
+                if randrange(int(4000 / power_chance)) == 500:
+                    PowerUp(laser, (255, 51, 255))
+                if randrange(int(4000 / power_chance)) == 500:
+                    PowerUp(slowfield, (140, 20, 210))
+                if randrange(int(4000 / power_chance)) == 500:
+                    PowerUp(magnetize, (207, 207, 207))
+                if randrange(int(1500 / power_chance)) == 500:
+                    PowerUp(shield_player, (15, 0, 105))
+                if randrange(int(3000 / power_chance)) == 500:
+                    PowerUp(faster, (255, 255, 0))
+                if randrange(int(3000 / power_chance)) == 500:
+                    PowerUp(split, (255, 176, 0))
+
+                _trim_oldest(bullet_group, MAX_PLAYER_BULLETS)
+                _trim_oldest(enemy_bullet_group, MAX_ENEMY_BULLETS)
+                _trim_oldest(wipe_bullet_group, MAX_WIPE_BULLETS)
+
+                bullet_group.update()
+                enemy_bullet_group.update()
+                wipe_bullet_group.update()
+                enemy_group.update()
+                player_group.update()
+                resolve_wave_collisions()
+                bar_group.update()
+                bar2.update()
+                heart_group.update()
+                power_group.update()
+
+                power_group.draw(screen)
+                heart_group.draw(screen)
+                enemy_bullet_group.draw(screen)
+                wipe_bullet_group.draw(screen)
+                bullet_group.draw(screen)
+                enemy_group.draw(screen)
+                bar_group.draw(screen)
+                player_group.draw(screen)
+
+                if status == 12:
+                    level_surface = get_cached_text("L#v*/ 12X?.2f", (255, 255, 255))
+                    speed_surface = get_cached_text("Speed: NaN", (255, 255, 255))
+                else:
+                    level_surface = get_cached_text(f"Level {status}", (255, 255, 255))
+                    speed_surface = get_cached_text(f"Speed: {player.speed / 4:.2f}", (255, 255, 255))
+                points_surface = get_cached_text(f"{points}", (255, 255, 255))
+                screen.blit(level_surface, (15, SCREEN_HEIGHT - 45))
+                screen.blit(points_surface, points_surface.get_rect(topright=(SCREEN_WIDTH - 50, 80)))
+                screen.blit(speed_surface, (SCREEN_WIDTH - 200, SCREEN_HEIGHT - 45))
+
                 pygame.display.flip()
                 await asyncio.sleep(0 if IS_WEB else 1 / 60)
 
-        if restarting:
-            continue
+            if restarting:
+                continue
+
+            # --- LEVEL 13 TRANSITION ---
+            if level_13_transition:
+                await flash(2, (0, 0, 0))
+                await timed_message("SHIP UPGRADED", 100, (0, 200, 0), (50, 50), True)
+                await timed_message("S#I4 U*~ :}|&", 30, (0, 200, 0), (50, 50), True)
+                waiting = True
+                while waiting:
+                    mob = get_mobile_controls()
+                    for event in pygame.event.get():
+                        if event.type == pygame.KEYDOWN:
+                            if event.key == pygame.K_y:
+                                waiting = False
+                            elif event.key == pygame.K_n:
+                                submit_score_to_web(points)
+                                if await wait_for_restart_or_quit(f"Run Ended! Score: {points}", (255, 255, 255)):
+                                    restarting = True
+                                    waiting = False
+                                else:
+                                    stop_audio()
+                                    return
+                    if mob["enter"]:
+                        waiting = False
+                    if restarting:
+                        break
+                    screen.fill((0, 0, 0))
+                    screen.blit(get_cached_text("Would you like to enter Level 13? (Y/N)", (0, 200, 0)), (50, 50))
+                    pygame.display.flip()
+                    await asyncio.sleep(0 if IS_WEB else 1 / 60)
+
+            if restarting:
+                continue
 
         # --- LEVEL 13 BOSS LOOP ---
-        power_chance = power_chance_before_switch - 1
+        power_chance = (power_chance_before_switch - 1) if power_chance_before_switch > 0 else 2
         if power_chance <= 0:
             power_chance = 2
 
@@ -2060,6 +2131,7 @@ async def main():
         player_rise = 0
 
         while run:
+            mob = get_mobile_controls()
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     stop_audio()
@@ -2069,25 +2141,27 @@ async def main():
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                     player.shoot()
 
+            if mob["fire"] and mobile_fire_cooldown <= 0:
+                player.shoot()
+                mobile_fire_cooldown = 8
+            elif mobile_fire_cooldown > 0:
+                mobile_fire_cooldown -= 1
+
             keys = pygame.key.get_pressed()
-            if keys[pygame.K_a]:
-                player_direction = 0 if keys[pygame.K_d] else player.speed * -1
-            elif keys[pygame.K_d]:
-                player_direction = player.speed
-            elif keys[pygame.K_LEFT]:
-                player_direction = 0 if keys[pygame.K_RIGHT] else player.speed * -1
-            elif keys[pygame.K_RIGHT]:
+            move_left = keys[pygame.K_a] or keys[pygame.K_LEFT] or mob["left"]
+            move_right = keys[pygame.K_d] or keys[pygame.K_RIGHT] or mob["right"]
+            if move_left and not move_right:
+                player_direction = player.speed * -1
+            elif move_right and not move_left:
                 player_direction = player.speed
             else:
                 player_direction = 0
 
-            if keys[pygame.K_w]:
-                player_rise = 0 if keys[pygame.K_s] else player.speed * -1
-            elif keys[pygame.K_s]:
-                player_rise = player.speed
-            elif keys[pygame.K_UP]:
-                player_rise = 0 if keys[pygame.K_DOWN] else player.speed * -1
-            elif keys[pygame.K_DOWN]:
+            move_up = keys[pygame.K_w] or keys[pygame.K_UP] or mob["up"]
+            move_down = keys[pygame.K_s] or keys[pygame.K_DOWN] or mob["down"]
+            if move_up and not move_down:
+                player_rise = player.speed * -1
+            elif move_down and not move_up:
                 player_rise = player.speed
             else:
                 player_rise = 0
@@ -2169,16 +2243,17 @@ async def main():
             _trim_oldest(enemy_bullet_group, MAX_ENEMY_BULLETS)
             _trim_oldest(boss_bullet_group, MAX_BOSS_BULLETS)
 
+            bullet_group.update()
+            boss_shield_group.update()
             enemy_bullet_group.update()
             boss_bullet_group.update()
-            bullet_group.update()
             enemy_group.update()
             resolve_boss_collisions()
             heart_group.update()
             bar_group.update()
             power_group.update()
-            boss_shield_group.update()
             boss_group.update()
+            player_group.update()
 
             enemy_bullet_group.draw(screen)
             boss_bullet_group.draw(screen)
@@ -2193,9 +2268,9 @@ async def main():
 
             level_surface = get_cached_text(f"Level 13: {boss_names[min(boss, len(boss_names) - 1)]}", (255, 255, 255))
             speed_surface = get_cached_text(f"Speed: {player.speed / 4:.2f}", (255, 255, 255))
-            points_surface = get_cached_text(f"Points: {points}", (255, 255, 255))
+            points_surface = get_cached_text(f"{points}", (255, 255, 255))
             screen.blit(level_surface, (15, SCREEN_HEIGHT - 45))
-            screen.blit(points_surface, (280, 18))
+            screen.blit(points_surface, points_surface.get_rect(topright=(SCREEN_WIDTH - 50, 80)))
             screen.blit(speed_surface, (SCREEN_WIDTH - 200, SCREEN_HEIGHT - 45))
 
             pygame.display.flip()
