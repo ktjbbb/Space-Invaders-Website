@@ -42,31 +42,36 @@
       </div>
 
       <aside class="sidebar">
-        <section class="panel">
-          <h2>How to Play</h2>
-          <ul class="controls-list">
-            <li><span>Move Ship</span><span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></span></li>
-            <li><span>Level 13 Vertical Move</span><span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd></span>
-            </li>
-            <li><span>Shoot</span><span><kbd>Space</kbd></span></li>
-            <li><span>Restart (after run)</span><span><kbd>Enter</kbd></span></li>
-            <li><span>Quit</span><span><kbd>Esc</kbd></span></li>
-          </ul>
-          <p style="margin: 0 0 10px; font-size: 0.85rem; color: var(--muted);">
-            Don't let enemies reach the bottom or hit you. Every <strong>50 kills</strong> activates the rapid-fire
-            laser.
-          </p>
-          <div class="powerups-grid">
-            <div class="pu"><span class="swatch" style="background:#33ff33"></span>Wipe Wave</div>
-            <div class="pu"><span class="swatch" style="background:#ff3333"></span>Extra Life</div>
-            <div class="pu"><span class="swatch" style="background:#ff33ff"></span>Laser</div>
-            <div class="pu"><span class="swatch" style="background:#8c14d2"></span>Slow Enemies</div>
-            <div class="pu"><span class="swatch" style="background:#cfcfcf"></span>Magnet</div>
-            <div class="pu"><span class="swatch" style="background:#1d4ed8"></span>Shield</div>
-            <div class="pu"><span class="swatch" style="background:#ffff00"></span>Speed Boost</div>
-            <div class="pu"><span class="swatch" style="background:#ffb000"></span>3-Way Split</div>
+        <details class="panel instructions-panel" open>
+          <summary class="panel-toggle">
+            <h2>How to Play</h2>
+            <span class="toggle-hint" aria-hidden="true"></span>
+          </summary>
+          <div class="panel-body">
+            <ul class="controls-list">
+              <li><span>Move Ship</span><span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></span></li>
+              <li><span>Level 13 Vertical Move</span><span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd></span>
+              </li>
+              <li><span>Shoot</span><span><kbd>Space</kbd></span></li>
+              <li><span>Restart (after run)</span><span><kbd>Enter</kbd></span></li>
+              <li><span>Quit</span><span><kbd>Esc</kbd></span></li>
+            </ul>
+            <p class="rules-note">
+              Don't let enemies reach the bottom or hit you. Every <strong>50 kills</strong> activates the rapid-fire
+              laser.
+            </p>
+            <div class="powerups-grid">
+              <div class="pu"><span class="swatch" style="background:#33ff33"></span>Wipe Wave</div>
+              <div class="pu"><span class="swatch" style="background:#ff3333"></span>Extra Life</div>
+              <div class="pu"><span class="swatch" style="background:#ff33ff"></span>Laser</div>
+              <div class="pu"><span class="swatch" style="background:#8c14d2"></span>Slow Enemies</div>
+              <div class="pu"><span class="swatch" style="background:#cfcfcf"></span>Magnet</div>
+              <div class="pu"><span class="swatch" style="background:#1d4ed8"></span>Shield</div>
+              <div class="pu"><span class="swatch" style="background:#ffff00"></span>Speed Boost</div>
+              <div class="pu"><span class="swatch" style="background:#ffb000"></span>3-Way Split</div>
+            </div>
           </div>
-        </section>
+        </details>
 
         <section class="panel">
           <h2>Leaderboard</h2>
