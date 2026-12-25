@@ -1,7 +1,7 @@
 """
-Space Invaders Game (Pygbag Web-Ready Edition - FPS-Optimized + Throttled Audio + Restart)
+Space Invaders Game
 Author: Kaleb Jeng
-Date: 2/24/2026
+Date: 12/24/2026
 
 ART CREDITS:
 https://opengameart.org/content/assets-for-a-space-invader-like-game
@@ -136,7 +136,7 @@ except Exception:
     MUSIC_SOUND = None
 
 _last_shoot_sound_ms = 0
-SHOOT_COOLDOWN_MS = 85
+SHOOT_COOLDOWN_MS = 40
 
 def play_shoot_sound():
     global _last_shoot_sound_ms
@@ -234,7 +234,6 @@ boss_names = [
 
 # Helper for Web Leaderboard & Mobile Controls Bridge -------------------------
 def submit_score_to_web(score):
-    """Calls JavaScript handleGameOver(score) on the host webpage when running in Pygbag."""
     if IS_WEB:
         try:
             import platform
@@ -343,7 +342,6 @@ def _trim_oldest(group, max_len):
         sp.kill()
 
 def resolve_wave_collisions():
-    """Single-pass spatial-grid collision resolution for bullets, enemies, and player."""
     global enemy_killed, power_count, power_killed, power_on, non_power_kills, points, deaths, enemies_not_killed
 
     enemies = [e for e in enemy_group if e.alive()]
@@ -412,7 +410,6 @@ def resolve_wave_collisions():
                 e.kill()
 
 def resolve_boss_collisions():
-    """Secondary spatial-grid collision resolution for enemies/bullets in Level 13."""
     global enemy_killed, points, deaths
 
     bullets = [b for b in bullet_group if b.alive()]
@@ -522,7 +519,7 @@ class Player(pygame.sprite.Sprite):
         global split_bullets, status
         if self.shoot_cooldown > 0:
             return
-        self.shoot_cooldown = 8 if status == 13 else 4
+        self.shoot_cooldown = 4 if status == 13 else 2
 
         if split_bullets > 0:
             split_bullets -= 1
@@ -1224,7 +1221,6 @@ async def flash_message(message, color=(255, 255, 255)):
 
 
 async def wait_for_restart_or_quit(message, color=(255, 255, 255)):
-    """Displays an end-of-run overlay. Returns True on ENTER (restart), False on ESC/QUIT."""
     msg_font = pygame.font.Font(None, 48)
     sub_font = pygame.font.Font(None, 28)
 
@@ -2002,6 +1998,7 @@ async def main():
                     power_count -= 1
                     bullet_color = (255, 51, 255)
                     bullet_size = (15, 15)
+                    player.shoot()
                     if power_count % 2 == 0:
                         player.shoot()
                 else:
