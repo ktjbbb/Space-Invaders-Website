@@ -26,7 +26,7 @@ import pygame
 IS_WEB = (sys.platform == "emscripten")
 
 # Set to True to skip Waves 1-12 and jump straight into Level 13 boss testing.
-BOSS_ONLY_TEST = True
+BOSS_ONLY_TEST = False
 
 pygame.init()
 try:
