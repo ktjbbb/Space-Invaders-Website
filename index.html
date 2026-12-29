@@ -1,10 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Space Invaders</title>
+  <title>Space Invaders | Kaleb Jeng</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Oswald:wght@200..700&family=Playfair+Display:ital,wght@0,600;1,600&display=swap"
     rel="stylesheet">
@@ -12,88 +14,131 @@
 </head>
 
 <body>
-  <div class="container">
-    <header>
-      <div class="title-wrap">
-        <h1>Space Invaders</h1>
+
+  <!-- Top Navigation (Matches Main Portfolio) -->
+  <nav class="site-nav">
+    <div class="nav-container">
+      <a href="#" class="logo">
+        <span class="logo-dot"></span>
+        <span>Kaleb Jeng</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#game-section">Play</a></li>
+        <li><a href="#instructions">How to Play</a></li>
+        <li><a href="#leaderboard">Leaderboard</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Subpage Hero Header -->
+  <header class="subpage-hero">
+    <div class="hero-glow"></div>
+    <div class="container hero-flex">
+      <div class="hero-content">
+
+        <h1>Space <span>Invaders</span></h1>
         <p>Survive 11 waves, survive the glitch, and defeat the Level 13 bosses.</p>
       </div>
-      <div class="high-score-badge">
-        <span>Your High Score</span>
-        <strong id="high-score-value">0</strong>
-      </div>
-    </header>
 
-    <div class="layout">
-      <div class="game-wrapper">
-        <div class="game-stage">
-          <div id="game-loader" class="game-loader" aria-live="polite">
-            <div class="loader-pill">
-              <span class="loader-dot"></span>
-              <span>Launching Game</span>
-            </div>
-          </div>
-          <iframe id="game-frame" class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
-        </div>
-        <div class="game-tip">
-          <span>Click inside the game window first so keyboard controls respond.</span>
-          <span>Game Over / Win: Press <kbd>Enter</kbd> to restart</span>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <span class="stat-label">Your High Score</span>
+          <strong id="high-score-value" class="stat-number">0</strong>
         </div>
       </div>
-
-      <aside class="sidebar">
-        <details class="panel instructions-panel" open>
-          <summary class="panel-toggle">
-            <h2>How to Play</h2>
-            <span class="toggle-hint" aria-hidden="true"></span>
-          </summary>
-          <div class="panel-body">
-            <ul class="controls-list">
-              <li><span>Move Ship</span><span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></span></li>
-              <li><span>Level 13 Vertical Move</span><span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd></span>
-              </li>
-              <li><span>Shoot</span><span><kbd>Space</kbd></span></li>
-              <li><span>Restart (after run)</span><span><kbd>Enter</kbd></span></li>
-              <li><span>Quit</span><span><kbd>Esc</kbd></span></li>
-            </ul>
-            <p class="rules-note">
-              Don't let enemies reach the bottom or hit you. Every <strong>50 kills</strong> activates the rapid-fire
-              laser.
-            </p>
-            <div class="powerups-grid">
-              <div class="pu"><span class="swatch" style="background:#33ff33"></span>Wipe Wave</div>
-              <div class="pu"><span class="swatch" style="background:#ff3333"></span>Extra Life</div>
-              <div class="pu"><span class="swatch" style="background:#ff33ff"></span>Laser</div>
-              <div class="pu"><span class="swatch" style="background:#8c14d2"></span>Slow Enemies</div>
-              <div class="pu"><span class="swatch" style="background:#cfcfcf"></span>Magnet</div>
-              <div class="pu"><span class="swatch" style="background:#1d4ed8"></span>Shield</div>
-              <div class="pu"><span class="swatch" style="background:#ffff00"></span>Speed Boost</div>
-              <div class="pu"><span class="swatch" style="background:#ffb000"></span>3-Way Split</div>
-            </div>
-          </div>
-        </details>
-
-        <section class="panel">
-          <h2>Leaderboard</h2>
-          <ol id="leaderboard-list" class="skeleton-list" aria-busy="true">
-            <li class="skeleton-row"></li>
-            <li class="skeleton-row"></li>
-            <li class="skeleton-row"></li>
-            <li class="skeleton-row"></li>
-            <li class="skeleton-row"></li>
-          </ol>
-          <button id="refresh-btn" class="secondary" type="button">Refresh Leaderboard</button>
-
-          <div id="submit-box" class="submit-box">
-            <div id="final-score-text">Your Score: 0</div>
-            <input id="player-name" type="text" maxlength="16" placeholder="Enter your callsign" />
-            <button id="submit-btn" type="button">Submit to Server</button>
-            <div id="status-msg" class="status"></div>
-          </div>
-        </section>
-      </aside>
     </div>
-  </div>
+  </header>
+
+  <!-- Main Arcade Workspace -->
+  <main class="arcade-section" id="game-section">
+    <div class="container">
+      <div class="layout">
+
+        <!-- Left: Game Viewport -->
+        <div class="game-wrapper">
+          <div class="game-stage">
+            <div id="game-loader" class="game-loader" aria-live="polite">
+              <div class="loader-pill">
+                <span class="loader-dot"></span>
+                <span>Launching Game</span>
+              </div>
+            </div>
+            <iframe id="game-frame" class="game-frame" src="./game/index.html" title="Space Invaders"></iframe>
+          </div>
+          <div class="game-tip">
+            <span>Click inside the game window first so keyboard controls respond.</span>
+            <span>Game Over / Win: Press <kbd>Enter</kbd> to restart</span>
+          </div>
+        </div>
+
+        <!-- Right: Sidebar Panels -->
+        <aside class="sidebar">
+
+          <!-- How to Play Panel -->
+          <details class="panel instructions-panel" id="instructions" open>
+            <summary class="panel-toggle">
+              <h2>How to Play</h2>
+              <span class="toggle-hint" aria-hidden="true"></span>
+            </summary>
+            <div class="panel-body">
+              <ul class="controls-list">
+                <li><span>Move Ship</span><span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></span></li>
+                <li><span>Level 13 Vertical Move</span><span><kbd>W</kbd>/<kbd>S</kbd> or
+                    <kbd>↑</kbd>/<kbd>↓</kbd></span></li>
+                <li><span>Shoot</span><span><kbd>Space</kbd></span></li>
+                <li><span>Restart (after run)</span><span><kbd>Enter</kbd></span></li>
+                <li><span>Quit</span><span><kbd>Esc</kbd></span></li>
+              </ul>
+
+              <p class="rules-note">
+                Don't let enemies reach the bottom or hit you. Every <strong>50 kills</strong> activates the laser.
+              </p>
+
+              <div class="powerups-section">
+                <span class="sub-label">Power-Ups</span>
+                <div class="powerups-grid">
+                  <div class="pu"><span class="swatch" style="background:#33ff33"></span>Wipe Wave</div>
+                  <div class="pu"><span class="swatch" style="background:#ff3333"></span>Extra Life</div>
+                  <div class="pu"><span class="swatch" style="background:#ff33ff"></span>Laser</div>
+                  <div class="pu"><span class="swatch" style="background:#8c14d2"></span>Slow Enemies</div>
+                  <div class="pu"><span class="swatch" style="background:#cfcfcf"></span>Magnet</div>
+                  <div class="pu"><span class="swatch" style="background:#1d4ed8"></span>Shield</div>
+                  <div class="pu"><span class="swatch" style="background:#ffff00"></span>Speed Boost</div>
+                  <div class="pu"><span class="swatch" style="background:#ffb000"></span>3-Way Split</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- Global Leaderboard Panel -->
+          <section class="panel leaderboard-panel" id="leaderboard">
+            <div class="panel-head">
+              <h2>Leaderboard</h2>
+              <span class="panel-tag">Top 10</span>
+            </div>
+
+            <ol id="leaderboard-list" class="skeleton-list" aria-busy="true">
+              <li class="skeleton-row"></li>
+              <li class="skeleton-row"></li>
+              <li class="skeleton-row"></li>
+              <li class="skeleton-row"></li>
+              <li class="skeleton-row"></li>
+            </ol>
+
+            <button id="refresh-btn" class="btn btn-outline-dark" type="button">Refresh Leaderboard</button>
+
+            <div id="submit-box" class="submit-box">
+              <div id="final-score-text">Your Score: 0</div>
+              <input id="player-name" type="text" maxlength="16" placeholder="Enter your callsign" />
+              <button id="submit-btn" class="btn btn-primary" type="button">Submit to Server</button>
+              <div id="status-msg" class="status"></div>
+            </div>
+          </section>
+
+        </aside>
+      </div>
+    </div>
+  </main>
 
   <script src="script.js"></script>
 </body>

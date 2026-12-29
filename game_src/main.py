@@ -26,7 +26,7 @@ import pygame
 IS_WEB = (sys.platform == "emscripten")
 
 # Set to True to skip Waves 1-12 and jump straight into Level 13 boss testing.
-BOSS_ONLY_TEST = False
+BOSS_ONLY_TEST = True
 
 pygame.init()
 try:
@@ -197,8 +197,8 @@ points = 0
 points_per_green = 10
 points_per_yellow = 25
 points_per_red = 50
-points_per_boss_hit = 10
-points_per_boss_kill = 500
+points_per_boss_hit = 50
+points_per_boss_kill = 5000
 points_per_wipe_kill = 10
 points_per_powerup = 25
 
